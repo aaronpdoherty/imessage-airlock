@@ -239,6 +239,22 @@ def check(cond, msg):
         raise AssertionError(msg)
 
 
+class Skip(Exception):
+    """A test this Mac can't run meaningfully; the runner reports it as SKIP with the reason."""
+
+
+def parse_iso(s):
+    """The reader writes local time; on a Mac set to UTC that ends in Z, which Python before 3.11 can't parse."""
+    return dt.datetime.fromisoformat(s[:-1] + "+00:00" if s.endswith("Z") else s)
+
+
+def code_signing_rules_off():
+    """True when macOS isn't enforcing code-signing rules (SIP off, or AMFI off by boot argument), as on some CI images."""
+    sip = subprocess.run(["/usr/bin/csrutil", "status"], capture_output=True, text=True).stdout
+    args = subprocess.run(["/usr/sbin/nvram", "boot-args"], capture_output=True, text=True).stdout
+    return "disabled" in sip.lower() or "amfi_get_out_of_my_way" in args
+
+
 def by_rowid(records):
     return {r["rowid"]: r for r in records if r.get("corrects") is None}
 
@@ -260,7 +276,7 @@ def basic_release_names_and_times(env):
     recs = by_rowid(env.records())
     check(set(recs) == {a, b, c, d}, f"rowids {sorted(recs)}")
     check([recs[x]["sender"] for x in (a, b, c, d)] == ["Coach", "Team manager", "Unknown member A", "You"], "senders")
-    sent = dt.datetime.fromisoformat(recs[a]["sent_at"])
+    sent = parse_iso(recs[a]["sent_at"])
     check(abs((NOW - dt.timedelta(minutes=40)) - sent) < dt.timedelta(seconds=1), f"sent_at {recs[a]['sent_at']}")
     check(recs[b]["needs_action"] and recs[b]["kind"] == "question", "question flagged")
     check(recs[a]["deadline"] == "2026-11-21" and recs[a]["facts"] == ["Rink A"], "deadline/facts")
@@ -936,7 +952,7 @@ def add_thread_records_each_chat_and_checks_answers_as_typed(env):
     check("Chat 1 of 2" in p.stdout and all(m in confirm for m in members), f"members not shown before saving: {p.stdout[-800:]}")
     c = env.config_json()
     check(c["setup"] is False and "setup_since" not in c, "add-thread should turn setup off")
-    check(c["threads"]["team-chat"]["added_at"] == NOW_ISO, f"added_at {c['threads']['team-chat'].get('added_at')}")
+    check(parse_iso(c["threads"]["team-chat"]["added_at"]) == NOW, f"added_at {c['threads']['team-chat'].get('added_at')}")
     t = c["threads"]["team-chat"]
     check(t["expect_chats"] == {TEAM: expect(TEAM), TEAM_SMS: expect(TEAM_SMS)}, f"per-chat expectations {t.get('expect_chats')}")
     check("expect_name" not in t and t["hold_minutes"] == 0 and t["senders"] == {COACH: "Coach", MANAGER: "Team manager"}, f"{t}")
@@ -996,6 +1012,8 @@ def hardened_runtime_ignores_injected_libraries(env):
     check(os.path.exists(mark), "control: the injected library should load into a binary without the hardened runtime")
     os.remove(mark)
     subprocess.run([REL_BIN, "x"], env=e, capture_output=True)
+    if os.path.exists(mark) and code_signing_rules_off():
+        raise Skip("System Integrity Protection or AMFI is off on this Mac, so macOS doesn't enforce the hardened runtime")
     check(not os.path.exists(mark), "injected library ran inside the hardened release binary")
 
 
@@ -1317,7 +1335,7 @@ def init_upgrades_an_older_config(env):
     env.write_config(threads={"team-chat": {"guids": [TEAM]}}, setup=True, setup_since=None)
     p = env.config_tool("init")
     c = env.config_json()
-    check(p.returncode == 0 and c["threads"]["team-chat"].get("added_at") == NOW_ISO, f"{p.stderr} {c['threads']}")
+    check(p.returncode == 0 and parse_iso(c["threads"]["team-chat"].get("added_at", "1970-01-01T00:00:00Z")) == NOW, f"{p.stderr} {c['threads']}")
     check(c["setup"] is False, "setup with no start time should be off after init")
 
 
@@ -2687,7 +2705,7 @@ def main():
             sys.exit(f"missing {b}; run build.sh first")
     names = [a for a in sys.argv[1:] if not a.startswith("--")]
     tests = [t for t in TESTS if not names or t.__name__ in names] + ([real_model_scenario] if real else [])
-    failed = 0
+    failed = skipped = 0
     # Not under /var/folders: the sandbox lets the reader write there, which would hide read-only failures.
     base = tempfile.mkdtemp(prefix="tests-", dir=BUILD)
     try:
@@ -2696,6 +2714,9 @@ def main():
             try:
                 t(env)
                 print(f"PASS  {t.__name__}")
+            except Skip as e:
+                skipped += 1
+                print(f"SKIP  {t.__name__}: {e}")
             except Exception as e:
                 failed += 1
                 print(f"FAIL  {t.__name__}: {e}")
@@ -2703,7 +2724,7 @@ def main():
                     traceback.print_exc()
     finally:
         shutil.rmtree(base, ignore_errors=True)
-    print(f"\n{len(tests) - failed}/{len(tests)} passed")
+    print(f"\n{len(tests) - failed - skipped}/{len(tests)} passed" + (f", {skipped} skipped" if skipped else ""))
     sys.exit(1 if failed else 0)
 
 
