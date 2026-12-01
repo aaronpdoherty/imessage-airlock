@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Apple Silicon, macOS 26. The real on-device model test needs Apple Intelligence,
+    # which hosted runners don't have, so CI runs every fake-model test.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: sw_vers -productVersion && swiftc --version && xcrun --show-sdk-version
+      - name: Build
+        run: ./build.sh
+      - name: Test
+        run: /usr/bin/python3 -I tests/test_reader.py
