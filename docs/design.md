@@ -69,7 +69,7 @@ Kinds: `schedule_change`, `request`, `question`, `decision`, `info`, `social`, `
 |---|---|---|
 | Something running as the user swaps the build between the owner's yes and the install | `install.sh` copies the builds into a root-only folder first and shows, installs and re-checks only those copies; it writes the job file itself | The install script itself runs from the user's folder, as any sudo-run script does |
 | Another account on the Mac reads the config (numbers, names, who reads what) | Mode 600, root-owned, one read entry for the user's account | Root and admins |
-| An agent or anything running as the user reads raw messages | Only the reader has Full Disk Access. It is root-owned, hardened-runtime (no debugger, no injected libraries; a test proves `DYLD_INSERT_LIBRARIES` is ignored), takes no arguments, and the grant is tied to its exact build | Anyone with the admin password can change anything |
+| An agent or anything running as the user reads raw messages | Only the reader has Full Disk Access. It is root-owned, hardened-runtime (no debugger, no injected libraries; a test proves `DYLD_INSERT_LIBRARIES` is ignored), takes no arguments, and the grant is tied to its exact build | Anyone with the admin password can change anything. With System Integrity Protection off, macOS doesn't enforce the hardened runtime, so injected libraries load (seen on GitHub's macOS runners, where the test reports SKIP) |
 | An agent widens its own scope | Root-owned config; guids pinned; outboxes per agent; one folder mounted per group | None |
 | Raw content leaves the Mac | On-device model only (typed as `SystemLanguageModel`); the reader has no network; summaries only; the copy rule on summary and facts; no attachments; no senders' numbers, and numbers or emails typed into messages redacted | A message of 12 words and 80 characters or fewer reaches the agent as written (numbers and emails replaced, brackets rewritten), and from there the agent's model provider. A short instruction aimed at an assistant arrives in its own words: the model almost never flags one, so the agent's instructions treat every record as data. Redaction is pattern matching with a second check behind it; numbers split by words get through |
 | Full Disk Access reaches beyond Messages | The sandbox blocks other accounts' folders, `/Users/Shared` and `/Volumes`, and the reader checks that before reading | The reader can still call system services, since the on-device model is one; an allowlist of them would break with OS updates |
@@ -99,6 +99,7 @@ Kinds: `schedule_change`, `request`, `question`, `decision`, `info`, `social`, `
 
 - macOS on Apple Silicon with Apple Intelligence on.
 - Each new build needs its Full Disk Access grant redone.
+- Keep System Integrity Protection on. With it off, macOS doesn't enforce the hardened runtime, and other code can be loaded into the reader.
 - Group renames (other than capitals or spacing), and member changes past 25%, make the reader refuse the thread until it is re-added. Messages sent in that gap more than 2 days before the re-add aren't delivered.
 - A thread added by version 0.1 with more than one chat is refused until it is re-added.
 - About 2 to 3 seconds per message on the on-device model.

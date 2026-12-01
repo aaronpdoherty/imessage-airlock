@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![macOS 26+ on Apple Silicon](https://img.shields.io/badge/macOS-26%2B%20Apple%20Silicon-black)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
-![Tests](https://img.shields.io/badge/tests-147%20passing-brightgreen)
+[![Tests](https://github.com/aaronpdoherty/imessage-airlock/actions/workflows/tests.yml/badge.svg)](https://github.com/aaronpdoherty/imessage-airlock/actions/workflows/tests.yml)
 
 Agents like Claude Code, Codex, OpenClaw, NanoClaw and Hermes can do real work with a group chat: catch the schedule change, notice the question nobody answered, put the date on your calendar. The usual way to give them iMessage is Full Disk Access for Terminal, Node or Python. That opens every conversation, plus Mail, Safari and the rest of your files, to anything that runs there, including whatever a prompt injection talks your agent into.
 
@@ -82,7 +82,7 @@ If your agent supports skills, [SKILL.md](SKILL.md) teaches it to walk you throu
 
 ## How it was tested
 
-- **147 tests** run the real binaries against fake `chat.db` files. They cover the sandbox, the allowlist and the per-chat check, a tampered chat list or state file, revocation (during a run and without Full Disk Access), the backfill window, edits and unsends, prompt-injection handling, the config tool's prompts, and a real on-device model run that checks each summary is about its own message.
+- **147 tests** run the real binaries against fake `chat.db` files, 146 of them on every push on GitHub's macOS 26 runner. They cover the sandbox, the allowlist and the per-chat check, a tampered chat list or state file, revocation (during a run and without Full Disk Access), the backfill window, edits and unsends, prompt-injection handling, the config tool's prompts, and a real on-device model run that checks each summary is about its own message.
 - **A redaction table** holds 195 phone and email formats that must be replaced and 104 everyday phrases that must not be ("Game at 6. Be there early", scores, dates, room numbers).
 - **Thirteen review rounds**, most of them adversarial, plus mutation checks: removing the chat check, the per-thread query filter, the character stripping or the copy rule each turns a test red.
 - **Live runs on a real Mac**, including a NanoClaw container reading the outbox through a read-only Docker mount and a revoke emptying it without a restart.
@@ -95,6 +95,7 @@ Read these before you rely on it. The full list is in [docs/design.md](docs/desi
 - Redaction is pattern matching with a second check behind it. Numbers written as words or split across messages get through.
 - Record ids carry `chat.db`'s row number, so an agent can roughly tell how many messages the Mac received between two of its own.
 - Anyone with the administrator password can change anything. Each new build needs its Full Disk Access grant redone.
+- Keep System Integrity Protection on. With it off, macOS doesn't enforce the hardened runtime that keeps other code out of the reader.
 - About 2 to 3 seconds per message on the on-device model.
 
 ## Contributing and security
