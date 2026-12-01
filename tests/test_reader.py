@@ -1,8 +1,8 @@
 """Tests for imsg-reader against fake chat.db files. Touches no real Messages data and sends nothing.
 
-Run from the NanoClaw project root after build.sh (builds land in dist/imsg-reader, or $BUILD_DIR):
-    /usr/bin/python3 -I .claude/skills/add-imessage-summaries/add/tests/test_reader.py
-    /usr/bin/python3 -I .claude/skills/add-imessage-summaries/add/tests/test_reader.py --real-model
+Run after ./build.sh (builds land in build/ at the repo root, or $BUILD_DIR):
+    /usr/bin/python3 -I tests/test_reader.py              # every fake-model test
+    /usr/bin/python3 -I tests/test_reader.py --real-model # adds the on-device model scenario
 """
 import datetime as dt
 import fcntl
@@ -19,12 +19,12 @@ import tempfile
 import time
 import traceback
 
-BUILD = os.environ.get("BUILD_DIR") or os.path.join(os.getcwd(), "dist", "imsg-reader")
+BUILD = os.environ.get("BUILD_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "build")
 TEST_BIN = os.path.join(BUILD, "test/imsg-reader")
 TEST_CONFIG_BIN = os.path.join(BUILD, "test/imsg-reader-config")
 REL_BIN = os.path.join(BUILD, "release/imsg-reader")
 REL_CONFIG_BIN = os.path.join(BUILD, "release/imsg-reader-config")
-SKILL_ADD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APPLE_EPOCH = 978307200
 NOW = dt.datetime(2026, 11, 18, 20, 0, 0).astimezone()  # local time, like the reader
 NOW_ISO = NOW.isoformat()
@@ -885,10 +885,10 @@ def sources_build_with_each_installed_macos_sdk(env):
     sdk_dir = os.path.dirname(subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True).stdout.strip())
     sdks = sorted({os.path.realpath(p) for p in glob.glob(os.path.join(sdk_dir, "MacOSX2[6-9]*.sdk"))})
     check(sdks, f"no macOS 26 or later SDK in {sdk_dir}")
-    shared = sorted(glob.glob(os.path.join(SKILL_ADD, "Sources/Shared/*.swift")))
+    shared = sorted(glob.glob(os.path.join(ROOT, "Sources/Shared/*.swift")))
     for sdk in sdks:
         for part in ("Reader", "ConfigTool"):
-            src = shared + sorted(glob.glob(os.path.join(SKILL_ADD, "Sources", part, "*.swift")))
+            src = shared + sorted(glob.glob(os.path.join(ROOT, "Sources", part, "*.swift")))
             p = subprocess.run(["xcrun", "swiftc", "-typecheck", "-sdk", sdk, "-target", "arm64-apple-macos26.0", *src],
                                capture_output=True, text=True, timeout=300)
             errors = [l for l in p.stderr.splitlines() if "error:" in l][:3]
@@ -899,9 +899,9 @@ def sources_build_with_each_installed_macos_sdk(env):
 @test
 def scripts_parse(env):
     for s in ("build.sh", "install.sh", "uninstall.sh"):
-        p = subprocess.run(["/bin/bash", "-n", os.path.join(SKILL_ADD, s)], capture_output=True, text=True)
+        p = subprocess.run(["/bin/bash", "-n", os.path.join(ROOT, s)], capture_output=True, text=True)
         check(p.returncode == 0, f"{s}: {p.stderr}")
-    check(not glob.glob(os.path.join(SKILL_ADD, "*.plist")), "install.sh writes the job file; a copy in the skill folder would go unused")
+    check(not glob.glob(os.path.join(ROOT, "*.plist")), "install.sh writes the job file; a copy in the repo would go unused")
 
 
 # ---------- imsg-reader-config (test build: no root, folders from the environment) ----------
@@ -1006,7 +1006,7 @@ def listing_path(env):
 
 
 def agent_view(records):
-    """What an agent following SKILL.md keeps: repeats on id dropped, in seq order."""
+    """What an agent following the reading rules (docs/agents.md) keeps: repeats on id dropped, in seq order."""
     seen = {}
     for r in sorted(records, key=lambda r: r["seq"]):
         seen.setdefault(r["id"], r)

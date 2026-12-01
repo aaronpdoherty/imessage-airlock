@@ -1,4 +1,4 @@
-// imsg-reader: the only process with Full Disk Access. Design and threat model: the skill's docs.md.
+// imsg-reader: the only process with Full Disk Access. Design and threat model: docs/design.md.
 // Release builds take no arguments. TESTING builds accept overrides so tests can use a fake chat.db.
 import Foundation
 

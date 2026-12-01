@@ -6,13 +6,13 @@ enum Consts {
     static let configDir = "/Library/Application Support/imsg-reader"
     static let configPath = configDir + "/config.json"
     static let readerPath = "/usr/local/libexec/imsg-reader"
-    static let label = "com.nanoclaw.imsg-reader"
-    static let plistPath = "/Library/LaunchAgents/com.nanoclaw.imsg-reader.plist"
+    static let label = "io.github.aaronpdoherty.imsg-reader"
+    static let plistPath = "/Library/LaunchAgents/io.github.aaronpdoherty.imsg-reader.plist"
     static let stateRel = "Library/Application Support/imsg-reader"
     #if TESTING
-    static let subsystem = "com.nanoclaw.imsg-reader.test"
+    static let subsystem = "io.github.aaronpdoherty.imsg-reader.test"
     #else
-    static let subsystem = "com.nanoclaw.imsg-reader"
+    static let subsystem = "io.github.aaronpdoherty.imsg-reader"
     #endif
 }
 

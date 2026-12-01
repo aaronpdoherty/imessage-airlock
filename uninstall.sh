@@ -6,8 +6,8 @@ USER_NAME="${SUDO_USER:?Run this with sudo from your own account}"
 USER_ID="$(id -u "$USER_NAME")"
 USER_HOME="$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory | awk '{print $2}')"
 
-launchctl bootout "gui/$USER_ID/com.nanoclaw.imsg-reader" 2>/dev/null || true
-rm -f /Library/LaunchAgents/com.nanoclaw.imsg-reader.plist
+launchctl bootout "gui/$USER_ID/io.github.aaronpdoherty.imsg-reader" 2>/dev/null || true
+rm -f /Library/LaunchAgents/io.github.aaronpdoherty.imsg-reader.plist
 rm -f /usr/local/libexec/imsg-reader /usr/local/libexec/imsg-reader-config
 rm -rf "/Library/Application Support/imsg-reader"
 rmdir /usr/local/libexec 2>/dev/null || true

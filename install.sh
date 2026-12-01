@@ -1,6 +1,6 @@
 #!/bin/bash
-# Installs the iMessage reader. Run from the NanoClaw project root, after build.sh:
-#   sudo .claude/skills/add-imessage-summaries/add/install.sh
+# Installs the iMessage reader. Run after ./build.sh (as yourself):
+#   sudo ./install.sh
 # Everything installed is owned by root, so nothing running as you can change what it reads.
 # The builds sit in your own folder, so this first copies them into a folder only root can open,
 # then checks, shows and installs only those copies. Changing the build files after that changes nothing.
@@ -12,9 +12,9 @@ USER_NAME="${SUDO_USER:?Run this with sudo from your own account}"
 USER_ID="$(id -u "$USER_NAME")"
 APP="/Library/Application Support/imsg-reader"
 BIN=/usr/local/libexec
-LABEL=com.nanoclaw.imsg-reader
+LABEL=io.github.aaronpdoherty.imsg-reader
 PLIST="/Library/LaunchAgents/$LABEL.plist"
-BUILD="${BUILD_DIR:-$PWD/dist/imsg-reader}/release"
+BUILD="${BUILD_DIR:-$(cd "$(dirname "$0")" && pwd)/build}/release"
 NAMES=(imsg-reader imsg-reader-config)
 
 # Whoever can rename a folder can swap what's in it, so every folder above the install must be root's.
@@ -30,7 +30,7 @@ check_root_chain() {
 }
 
 for b in "${NAMES[@]}"; do
-  [[ -f "$BUILD/$b" && ! -L "$BUILD/$b" ]] || fail "Missing $BUILD/$b. Run build.sh first, without sudo, from the project root."
+  [[ -f "$BUILD/$b" && ! -L "$BUILD/$b" ]] || fail "Missing $BUILD/$b. Run ./build.sh first, without sudo."
 done
 install -d -o root -g wheel -m 755 "$BIN" "$APP"
 check_root_chain "$BIN"
