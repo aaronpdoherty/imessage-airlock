@@ -1,4 +1,4 @@
-# iMessage summaries: design and threat model
+# iMessage Airlock: design and threat model
 
 ## Goal
 
@@ -10,10 +10,10 @@
 
 | Part | Runs as | Reads | Writes | Network | Grants |
 |---|---|---|---|---|---|
-| `imsg-reader` (Swift) | The user, from `/Library/LaunchAgents/com.nanoclaw.imsg-reader.plist`, every 5 minutes | `chat.db` read-only, allowlisted chats only; its root-owned config | Its state folder only | Blocked by its own sandbox | Full Disk Access on this binary. No Contacts, no Automation |
+| `imsg-reader` (Swift) | The user, from `/Library/LaunchAgents/io.github.aaronpdoherty.imsg-reader.plist`, every 5 minutes | `chat.db` read-only, allowlisted chats only; its root-owned config | Its state folder only | Blocked by its own sandbox | Full Disk Access on this binary. No Contacts, no Automation |
 | Apple on-device model | Apple's system service | The prompt the reader sends | Nothing | Not used | None |
 | `imsg-reader-config` (Swift) | root, via sudo, for changes; the user for `status`, `verify`, `run-now` | The config and the setup chat list | The config | None | None |
-| NanoClaw agent | Its container | `/workspace/extra/imsg-summaries`, read-only | Nothing here | As configured | None |
+| An agent | Its container or sandbox (NanoClaw: one container per group), or the user's account | Its own outbox folder, read-only (NanoClaw mounts it at `/workspace/extra/imsg-summaries`) | Nothing here | As configured | None |
 
 Installed files are root-owned: binaries in `/usr/local/libexec`, config in `/Library/Application Support/imsg-reader/config.json`, the job in `/Library/LaunchAgents`. The config holds members' phone numbers and the names the owner gave them, so it is mode 600 with one access-list entry that lets the user's account read it; no other account can. Output lives in `~/Library/Application Support/imsg-reader/` (mode 700): `outbox/<agent>/*.jsonl`, `health.json`, `state.json`, and `setup/chats.json` while setup is on (an hour at most). Anything running as the user can read and write that folder, so nothing in it decides what the reader may read: the chat list is checked against `chat.db`, and the backfill window comes from the root-owned config.
 
@@ -57,7 +57,7 @@ Kinds: `schedule_change`, `request`, `question`, `decision`, `info`, `social`, `
 ## Who decides what is readable
 
 - **Only the owner, through sudo.** The config is root-owned, so no agent or script running as the user can add a thread or an agent, or rename a sender.
-- **Per-agent scope.** Each agent lists the threads it may read, and its outbox only ever holds those. In NanoClaw each group mounts only its own outbox folder, so the container boundary enforces the scope.
+- **Per-agent scope.** Each agent lists the threads it may read, and its outbox only ever holds those. An agent in a container that mounts only its own outbox folder (NanoClaw does this per group) is held to that scope by the container. An agent running directly as the user can read every outbox, though still not `chat.db` (see [agents.md](agents.md)).
 - **Read-only throughout.** Nothing here can send, react or mark a message read.
 - **Revoking.** `revoke` deletes what that agent already has from the thread, `remove-thread` deletes the thread's summaries from every outbox, and `remove-agent` empties the agent's outbox. Each starts a fresh run at once, stopping one already going. Folders stay, so a running agent's mount doesn't break. Copies an agent made outside its outbox can't be recalled.
 - **Setup reads no content.** `setup on` writes chat names, member numbers and last-active dates, never message text, for an hour. `add-thread` turns it off.
